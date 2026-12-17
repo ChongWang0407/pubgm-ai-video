@@ -4,9 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PUBGM工作台</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap" />
   <style>
 /* ==========================================================================
    PUBG MOBILE · AI Video Studio (Bold Dark Tactical Design System v4)
@@ -2495,6 +2492,51 @@ svg.ico-lg {
 .wide-16-9.is-after {
   border-color: rgba(245, 166, 35, 0.65);
 }
+.vid-load-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(10, 13, 20, 0.45);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.vid-load-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+.vid-load-overlay.is-error {
+  pointer-events: auto;
+  background: rgba(10, 13, 20, 0.72);
+  cursor: pointer;
+}
+.vid-load-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #f5a623;
+  border-radius: 50%;
+  animation: vidSpin 0.8s linear infinite;
+}
+@keyframes vidSpin {
+  to { transform: rotate(360deg); }
+}
+.vid-retry-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(245, 166, 35, 0.7);
+  background: rgba(245, 166, 35, 0.18);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
 
 .wide-16-9 video {
   width: 100%;
@@ -4731,6 +4773,81 @@ window.PUBGM_DATA = {
   // =========================================================================
   // Frame-Accurate Dual Video Lockstep Synchronizer
   // =========================================================================
+  window.__bindResilientVideo = function(vid) {
+    if (!vid || vid.dataset.resilientBound) return;
+    vid.dataset.resilientBound = '1';
+    const baseSrc = vid.getAttribute('src') || '';
+    if (!baseSrc) return;
+    const host = vid.parentElement;
+    let overlay = null;
+    if (host && getComputedStyle(host).position !== 'static') {
+      overlay = document.createElement('div');
+      overlay.className = 'vid-load-overlay';
+      overlay.innerHTML = '<div class="vid-load-spinner"></div><span>加载中…</span>';
+      host.appendChild(overlay);
+    }
+    let retries = 0;
+    const maxRetries = 3;
+    let stallTimer = null;
+    const clearStall = () => { if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; } };
+    const showLoading = (msg) => {
+      if (!overlay) return;
+      overlay.className = 'vid-load-overlay';
+      overlay.innerHTML = '<div class="vid-load-spinner"></div><span>' + (msg || '加载中…') + '</span>';
+    };
+    const hideOverlay = () => {
+      clearStall();
+      if (overlay) overlay.className = 'vid-load-overlay is-hidden';
+    };
+    const retryLoad = (manual) => {
+      clearStall();
+      if (!document.body.contains(vid)) return;
+      if (manual) retries = 0;
+      if (retries >= maxRetries) {
+        if (overlay) {
+          overlay.className = 'vid-load-overlay is-error';
+          overlay.innerHTML = '<button type="button" class="vid-retry-btn">加载失败 · 点击重试</button>';
+          overlay.onclick = (e) => { e.stopPropagation(); retryLoad(true); };
+        }
+        return;
+      }
+      retries += 1;
+      showLoading('重试加载 (' + retries + '/' + maxRetries + ')…');
+      const sep = baseSrc.includes('?') ? '&' : '?';
+      const wantPlay = !vid.paused;
+      const prevT = vid.currentTime || 0;
+      vid.src = baseSrc + sep + 'r=' + Date.now();
+      vid.load();
+      if (prevT > 0) {
+        vid.addEventListener('loadedmetadata', () => { try { vid.currentTime = prevT; } catch (_) {} }, { once: true });
+      }
+      if (wantPlay) {
+        vid.addEventListener('canplay', () => { vid.play().catch(() => {}); }, { once: true });
+      }
+      armStall();
+    };
+    const armStall = () => {
+      clearStall();
+      stallTimer = setTimeout(() => {
+        if (document.body.contains(vid) && vid.readyState < 2 && vid.networkState !== 1) {
+          retryLoad(false);
+        }
+      }, 7000);
+    };
+    if (vid.readyState >= 2) {
+      hideOverlay();
+    } else {
+      showLoading('加载中…');
+      armStall();
+    }
+    vid.addEventListener('loadeddata', hideOverlay);
+    vid.addEventListener('canplay', hideOverlay);
+    vid.addEventListener('playing', hideOverlay);
+    vid.addEventListener('waiting', () => { showLoading('缓冲中…'); armStall(); });
+    vid.addEventListener('stalled', () => { if (vid.readyState < 2) armStall(); });
+    vid.addEventListener('error', () => { setTimeout(() => retryLoad(false), 600 * (retries + 1)); });
+  };
+
   function attachFrameAccurateSync(masterVid, slaveVid, opts) {
     stopActiveSyncLoop();
     if (!masterVid) return;
@@ -4741,9 +4858,11 @@ window.PUBGM_DATA = {
     const muteBtn = document.getElementById(opts.muteBtnId);
 
     masterVid.loop = false;
+    window.__bindResilientVideo && window.__bindResilientVideo(masterVid);
     if (slaveVid) {
       slaveVid.loop = false;
       slaveVid.muted = true;
+      window.__bindResilientVideo && window.__bindResilientVideo(slaveVid);
     }
 
     const updatePlayUi = () => {
@@ -4857,17 +4976,23 @@ window.PUBGM_DATA = {
     masterVid.onpause = updatePlayUi;
 
     const waitReady = (vid) => new Promise((resolve) => {
-      if (!vid || vid.readyState >= 4) {
+      if (!vid || vid.readyState >= 3) {
         resolve();
         return;
       }
+      let settled = false;
       const done = () => {
+        if (settled) return;
+        settled = true;
         vid.removeEventListener('canplaythrough', done);
         vid.removeEventListener('canplay', done);
+        vid.removeEventListener('loadeddata', done);
         resolve();
       };
       vid.addEventListener('canplaythrough', done);
-      setTimeout(done, 1500);
+      vid.addEventListener('canplay', done);
+      vid.addEventListener('loadeddata', done);
+      setTimeout(done, 5000);
     });
 
     Promise.all([waitReady(masterVid), waitReady(slaveVid)]).then(() => {
@@ -5460,11 +5585,11 @@ window.PUBGM_DATA = {
           <div class="result-stage-box">
             <div class="wipe-9-16">
               <div class="wipe-before-layer" id="wipeBeforeLayer" style="clip-path: inset(0 ${rightClip}% 0 0);">
-                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" muted playsinline preload="metadata"></video>
+                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" muted playsinline preload="auto"></video>
                 <span class="pane-badge">原片</span>
               </div>
               <div class="wipe-after-layer" id="wipeAfterLayer" style="clip-path: inset(0 0 0 ${state.wipePercent}%);">
-                <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" playsinline preload="metadata"></video>
+                <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" poster="${esc(VIDEOS.mainResult.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
                 <span class="pane-badge accent" style="left:auto;right:10px;">复刻成片</span>
               </div>
               <div class="wipe-divider" id="wipeDivider" style="left:${state.wipePercent}%;">
@@ -5498,12 +5623,12 @@ window.PUBGM_DATA = {
             ${isSide ? `
               <div class="vertical-video-card">
                 <span class="pane-badge">原片</span>
-                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" muted playsinline preload="metadata"></video>
+                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" muted playsinline preload="auto"></video>
               </div>
             ` : ''}
             <div class="vertical-video-card is-after ${!isSide ? 'single-view' : ''}">
               <span class="pane-badge accent">复刻成片</span>
-              <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" playsinline preload="metadata"></video>
+              <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" poster="${esc(VIDEOS.mainResult.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
             </div>
           </div>
           <div class="transport-strip">
@@ -5554,7 +5679,7 @@ window.PUBGM_DATA = {
         <div class="result-stage-box">
           <div class="vertical-video-card single-view">
             <span class="pane-badge">原片</span>
-            <video id="sourcePreviewVid" src="${esc(VIDEOS.mainSource)}" playsinline preload="metadata"></video>
+            <video id="sourcePreviewVid" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
           </div>
         </div>
         <div class="transport-strip">
@@ -6193,16 +6318,19 @@ window.PUBGM_DATA = {
     const props = (active.propIds || []).map(findProp).filter(Boolean);
     const sc = active.sceneId ? findScene(active.sceneId) : null;
 
+    const defaultDurSec = active.spec && active.spec.includes('7s') ? 7 : 15;
+    const srcPoster = active.sourceVideo.replace(/\.mp4$/, '.poster.webp');
+    const resPoster = active.resultVideo.replace(/\.mp4$/, '.poster.webp');
     const playerStageHtml = active.aspect === '16:9'
       ? `
         <div class="wide-compare-grid">
           <div class="wide-16-9">
             <span class="pane-badge">原片</span>
-            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" muted playsinline preload="metadata"></video>
+            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" poster="${esc(srcPoster)}" muted playsinline preload="auto"></video>
           </div>
           <div class="wide-16-9 is-after">
             <span class="pane-badge accent">复刻成片</span>
-            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" playsinline preload="metadata"></video>
+            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" poster="${esc(resPoster)}" playsinline preload="auto"></video>
           </div>
         </div>
       `
@@ -6210,11 +6338,11 @@ window.PUBGM_DATA = {
         <div class="phones-compare-row">
           <div class="phone-9-16">
             <span class="pane-badge">原片</span>
-            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" muted playsinline preload="metadata"></video>
+            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" poster="${esc(srcPoster)}" muted playsinline preload="auto"></video>
           </div>
           <div class="phone-9-16 is-after">
             <span class="pane-badge accent">复刻成片</span>
-            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" playsinline preload="metadata"></video>
+            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" poster="${esc(resPoster)}" playsinline preload="auto"></video>
           </div>
         </div>
       `;
@@ -6236,7 +6364,7 @@ window.PUBGM_DATA = {
           <div class="transport-strip" style="margin-top:0;">
             <button class="tr-btn" id="caseModalPlayBtn" type="button">${ICONS.pause}<span>暂停</span></button>
             <input type="range" class="timeline-range" id="caseModalScrub" min="0" max="100" step="0.1" value="0" />
-            <span class="time-code" id="caseModalTime">00:00 / 00:07</span>
+            <span class="time-code" id="caseModalTime">00:00 / ${fmtSec(defaultDurSec)}</span>
             <button class="tr-btn" id="caseModalMuteBtn" type="button">${ICONS.volume}<span>原声播放</span></button>
           </div>
 
@@ -6273,6 +6401,8 @@ window.PUBGM_DATA = {
 
     if (vSrc && vRes) {
       stopShowcaseSync();
+      window.__bindResilientVideo && window.__bindResilientVideo(vSrc);
+      window.__bindResilientVideo && window.__bindResilientVideo(vRes);
       let casePlayStartedAt = performance.now();
       let caseLastSeekAt = 0;
 
@@ -6281,16 +6411,42 @@ window.PUBGM_DATA = {
           ? `${ICONS.play}<span>播放</span>`
           : `${ICONS.pause}<span>暂停</span>`;
       };
+      const updateCaseMuteBtn = () => {
+        muteBtn.innerHTML = vRes.muted
+          ? `${ICONS.mute}<span>开启原声</span>`
+          : `${ICONS.volume}<span>原声播放</span>`;
+      };
       vRes.onplay = updateCasePlayBtn;
       vRes.onpause = updateCasePlayBtn;
+      vRes.addEventListener('loadedmetadata', () => {
+        if (isFinite(vRes.duration) && vRes.duration > 0) {
+          timeEl.textContent = `${fmtSec(vRes.currentTime)} / ${fmtSec(vRes.duration)}`;
+        }
+      });
+
+      const safePlayBoth = () => {
+        if (!document.body.contains(vRes)) return;
+        const pRes = vRes.play();
+        if (pRes && typeof pRes.catch === 'function') {
+          pRes.catch((err) => {
+            if (err && err.name === 'NotAllowedError' && !vRes.muted) {
+              vRes.muted = true;
+              updateCaseMuteBtn();
+              vRes.play().catch(() => {});
+            }
+            updateCasePlayBtn();
+          });
+        }
+        vSrc.play().catch(() => {});
+        updateCasePlayBtn();
+      };
 
       vRes.onended = () => {
         casePlayStartedAt = performance.now();
         vRes.currentTime = 0;
         vSrc.currentTime = 0;
         vSrc.playbackRate = 1.0;
-        vSrc.play().catch(() => {});
-        vRes.play().catch(() => {});
+        safePlayBoth();
       };
 
       const tickCase = () => {
@@ -6298,10 +6454,15 @@ window.PUBGM_DATA = {
           stopShowcaseSync();
           return;
         }
-        const dur = vRes.duration || 7.0;
+        const dur = (isFinite(vRes.duration) && vRes.duration > 0) ? vRes.duration : defaultDurSec;
         scrub.value = String((vRes.currentTime / dur) * 100);
         timeEl.textContent = `${fmtSec(vRes.currentTime)} / ${fmtSec(dur)}`;
         if (!vRes.paused) {
+          if (vRes.readyState < 2 && !vSrc.paused) {
+            vSrc.pause();
+          } else if (vRes.readyState >= 2 && vSrc.paused && vSrc.readyState >= 2) {
+            vSrc.play().catch(() => {});
+          }
           const now = performance.now();
           const inGrace = now - casePlayStartedAt < 380;
           const targetSrcT = Math.min(vSrc.duration || dur, vRes.currentTime);
@@ -6315,16 +6476,23 @@ window.PUBGM_DATA = {
       };
 
       const waitCaseReady = (vid) => new Promise((resolve) => {
-        if (!vid || vid.readyState >= 4) {
+        if (!vid || vid.readyState >= 3) {
           resolve();
           return;
         }
+        let settled = false;
         const done = () => {
+          if (settled) return;
+          settled = true;
           vid.removeEventListener('canplaythrough', done);
+          vid.removeEventListener('canplay', done);
+          vid.removeEventListener('loadeddata', done);
           resolve();
         };
         vid.addEventListener('canplaythrough', done);
-        setTimeout(done, 1500);
+        vid.addEventListener('canplay', done);
+        vid.addEventListener('loadeddata', done);
+        setTimeout(done, 5000);
       });
 
       Promise.all([waitCaseReady(vRes), waitCaseReady(vSrc)]).then(() => {
@@ -6332,9 +6500,7 @@ window.PUBGM_DATA = {
         pauseAllVideosExcept([vSrc, vRes]);
         casePlayStartedAt = performance.now();
         vSrc.playbackRate = 1.0;
-        vSrc.play().catch(() => {});
-        vRes.play().catch(() => {});
-        updateCasePlayBtn();
+        safePlayBoth();
         showcaseSyncRaf = requestAnimationFrame(tickCase);
       });
 
@@ -6363,7 +6529,7 @@ window.PUBGM_DATA = {
       };
 
       scrub.oninput = () => {
-        const dur = vRes.duration || 7.0;
+        const dur = (isFinite(vRes.duration) && vRes.duration > 0) ? vRes.duration : defaultDurSec;
         const t = (Number(scrub.value) / 100) * dur;
         casePlayStartedAt = performance.now();
         vRes.currentTime = t;
