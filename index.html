@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PUBGM工作台</title>
+  <title>PUBG MOBILE · 爆款视频角色替换复刻工作台</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <!-- 已移除 Google Fonts 外链，避免国内加载卡顿与字体闪烁 -->
   <style>
 /* ==========================================================================
    PUBG MOBILE · AI Video Studio (Bold Dark Tactical Design System v4)
@@ -271,9 +273,9 @@ svg.ico-lg {
 }
 
 .brand-name {
-  font-family: "ZCOOL QingKe HuangYou", "Lantinghei SC", "STHeiti", "PingFang SC", sans-serif;
+  font-family: "ZCOOL QingKe HuangYou", "PingFang SC", "Hiragino Sans GB", "Lantinghei SC", "Microsoft YaHei", sans-serif;
   font-size: 24px;
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0.1em;
   color: #FFFFFF;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
@@ -2492,51 +2494,6 @@ svg.ico-lg {
 .wide-16-9.is-after {
   border-color: rgba(245, 166, 35, 0.65);
 }
-.vid-load-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: rgba(10, 13, 20, 0.45);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 12px;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-.vid-load-overlay.is-hidden {
-  opacity: 0;
-  visibility: hidden;
-}
-.vid-load-overlay.is-error {
-  pointer-events: auto;
-  background: rgba(10, 13, 20, 0.72);
-  cursor: pointer;
-}
-.vid-load-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2.5px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #f5a623;
-  border-radius: 50%;
-  animation: vidSpin 0.8s linear infinite;
-}
-@keyframes vidSpin {
-  to { transform: rotate(360deg); }
-}
-.vid-retry-btn {
-  padding: 5px 12px;
-  border-radius: 6px;
-  border: 1px solid rgba(245, 166, 35, 0.7);
-  background: rgba(245, 166, 35, 0.18);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
 
 .wide-16-9 video {
   width: 100%;
@@ -3152,9 +3109,9 @@ svg.ico-lg {
     }
 
     .hero-main-title {
-      font-family: "ZCOOL QingKe HuangYou", "Lantinghei SC", "STHeiti", "PingFang SC", sans-serif;
+      font-family: "ZCOOL QingKe HuangYou", "PingFang SC", "Hiragino Sans GB", "Lantinghei SC", "Microsoft YaHei", sans-serif;
       font-size: clamp(30px, 2.95vw, 44px);
-      font-weight: 400;
+      font-weight: 800;
       letter-spacing: 0.11em;
       line-height: 1.15;
       color: #FFFFFF;
@@ -3430,6 +3387,61 @@ svg.ico-lg {
   background: var(--bg-card-hover);
   border-color: rgba(245, 166, 35, 0.5);
   color: var(--text-primary);
+}
+
+.sandbox-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #6EE7B7;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.sandbox-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34D399;
+  box-shadow: 0 0 8px #34D399;
+}
+.sandbox-prompt-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(245, 166, 35, 0.12);
+  border: 1px solid rgba(245, 166, 35, 0.34);
+  color: #FFD26A;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sandbox-restore-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+.sandbox-restore-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+  border-color: rgba(245, 166, 35, 0.45);
 }
 
   </style>
@@ -4434,6 +4446,115 @@ window.PUBGM_DATA = {
     caseMotoResult: window.__resolveEmbeddedMedia('../演示视频/结果/视频 4_结果.mp4')
   };
 
+  // 双视频后台预加载与首帧解码池（与 7 步生成进度实时联动，确保完成后零等待秒播）
+  const RESULT_PREFETCH = {
+    mainSource: { started: false, blobUrl: null, bytesFrac: 0, decoded: false, failed: false, videoEl: null },
+    mainResult: { started: false, blobUrl: null, bytesFrac: 0, decoded: false, failed: false, videoEl: null }
+  };
+
+  function getReadyVideoSrc(key) {
+    const entry = RESULT_PREFETCH[key];
+    return (entry && entry.blobUrl) ? entry.blobUrl : VIDEOS[key];
+  }
+
+  function warmSingleVideo(key) {
+    const entry = RESULT_PREFETCH[key];
+    const rawUrl = VIDEOS[key];
+    if (!entry || !rawUrl || entry.started) return;
+    entry.started = true;
+
+    const decodeFromUrl = (url) => {
+      if (entry.decoded || entry.failed) return;
+      const v = document.createElement('video');
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'auto';
+      v.src = url;
+      entry.videoEl = v;
+      const markReady = () => {
+        if (entry.decoded) return;
+        entry.bytesFrac = 1;
+        entry.decoded = true;
+      };
+      if (v.readyState >= 4) {
+        markReady();
+        return;
+      }
+      v.addEventListener('canplaythrough', markReady, { once: true });
+      v.addEventListener('loadeddata', () => {
+        entry.bytesFrac = Math.max(entry.bytesFrac, 0.92);
+        if (v.readyState >= 3) markReady();
+      }, { once: true });
+      v.addEventListener('progress', () => {
+        if (v.duration > 0 && v.buffered.length > 0) {
+          const end = v.buffered.end(v.buffered.length - 1);
+          entry.bytesFrac = Math.max(entry.bytesFrac, Math.min(0.96, end / v.duration));
+        }
+      });
+      v.addEventListener('error', () => { entry.failed = true; }, { once: true });
+      try { v.load(); } catch (_) {}
+    };
+
+    const isHttp = /^https?:$/i.test(window.location.protocol);
+    const isAlreadyInMemory = /^(blob|data):/i.test(rawUrl);
+    if (!isHttp || isAlreadyInMemory || typeof window.fetch !== 'function') {
+      entry.bytesFrac = isAlreadyInMemory ? 0.9 : 0.15;
+      decodeFromUrl(rawUrl);
+      return;
+    }
+
+    fetch(rawUrl, { credentials: 'same-origin' })
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const total = Number(res.headers.get('content-length')) || 0;
+        if (!res.body || !res.body.getReader || !total) {
+          return res.blob().then((blob) => {
+            entry.bytesFrac = 0.95;
+            return blob;
+          });
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let loaded = 0;
+        const pump = () => reader.read().then(({ done, value }) => {
+          if (done) {
+            entry.bytesFrac = 0.95;
+            return new Blob(chunks, { type: res.headers.get('content-type') || 'video/mp4' });
+          }
+          chunks.push(value);
+          loaded += value.byteLength;
+          entry.bytesFrac = Math.max(entry.bytesFrac, Math.min(0.92, (loaded / total) * 0.92));
+          return pump();
+        });
+        return pump();
+      })
+      .then((blob) => {
+        entry.blobUrl = URL.createObjectURL(blob);
+        decodeFromUrl(entry.blobUrl);
+      })
+      .catch(() => {
+        // 回退至原生 video 缓冲预热
+        decodeFromUrl(rawUrl);
+      });
+  }
+
+  function warmupResultVideos() {
+    warmSingleVideo('mainSource');
+    warmSingleVideo('mainResult');
+  }
+
+  function getResultLoadStatus() {
+    const s = RESULT_PREFETCH.mainSource;
+    const r = RESULT_PREFETCH.mainResult;
+    const sFrac = s.decoded ? 1 : (s.bytesFrac * 0.92);
+    const rFrac = r.decoded ? 1 : (r.bytesFrac * 0.92);
+    const bothReady = (s.decoded || s.failed) && (r.decoded || r.failed);
+    return {
+      frac: (sFrac + rFrac) / 2,
+      bothReady
+    };
+  }
+
   const FAMILY_COLOR_ICONS = {
     seedance: `
       <svg viewBox="0 0 24 24" fill="none">
@@ -4763,7 +4884,7 @@ window.PUBGM_DATA = {
     const sc = findScene(state.sceneId);
     const parts = ['以 @视频1 为动作基准'];
     if (ch) parts.push(`将人物替换为 @${ch.name}`);
-    if (pr) parts.push(`${MOUNT_LABELS[state.mount]} @${pr.name}`);
+    if (pr && state.mount !== 'none') parts.push(`${MOUNT_LABELS[state.mount]} @${pr.name}`);
     if (sc) parts.push(`背景替换为 @${sc.name.replace(/\s*·\s*/g, '')}`);
     const extra = (state.customTextValue || '').trim();
     if (extra) parts.push(extra);
@@ -4773,81 +4894,6 @@ window.PUBGM_DATA = {
   // =========================================================================
   // Frame-Accurate Dual Video Lockstep Synchronizer
   // =========================================================================
-  window.__bindResilientVideo = function(vid) {
-    if (!vid || vid.dataset.resilientBound) return;
-    vid.dataset.resilientBound = '1';
-    const baseSrc = vid.getAttribute('src') || '';
-    if (!baseSrc) return;
-    const host = vid.parentElement;
-    let overlay = null;
-    if (host && getComputedStyle(host).position !== 'static') {
-      overlay = document.createElement('div');
-      overlay.className = 'vid-load-overlay';
-      overlay.innerHTML = '<div class="vid-load-spinner"></div><span>加载中…</span>';
-      host.appendChild(overlay);
-    }
-    let retries = 0;
-    const maxRetries = 3;
-    let stallTimer = null;
-    const clearStall = () => { if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; } };
-    const showLoading = (msg) => {
-      if (!overlay) return;
-      overlay.className = 'vid-load-overlay';
-      overlay.innerHTML = '<div class="vid-load-spinner"></div><span>' + (msg || '加载中…') + '</span>';
-    };
-    const hideOverlay = () => {
-      clearStall();
-      if (overlay) overlay.className = 'vid-load-overlay is-hidden';
-    };
-    const retryLoad = (manual) => {
-      clearStall();
-      if (!document.body.contains(vid)) return;
-      if (manual) retries = 0;
-      if (retries >= maxRetries) {
-        if (overlay) {
-          overlay.className = 'vid-load-overlay is-error';
-          overlay.innerHTML = '<button type="button" class="vid-retry-btn">加载失败 · 点击重试</button>';
-          overlay.onclick = (e) => { e.stopPropagation(); retryLoad(true); };
-        }
-        return;
-      }
-      retries += 1;
-      showLoading('重试加载 (' + retries + '/' + maxRetries + ')…');
-      const sep = baseSrc.includes('?') ? '&' : '?';
-      const wantPlay = !vid.paused;
-      const prevT = vid.currentTime || 0;
-      vid.src = baseSrc + sep + 'r=' + Date.now();
-      vid.load();
-      if (prevT > 0) {
-        vid.addEventListener('loadedmetadata', () => { try { vid.currentTime = prevT; } catch (_) {} }, { once: true });
-      }
-      if (wantPlay) {
-        vid.addEventListener('canplay', () => { vid.play().catch(() => {}); }, { once: true });
-      }
-      armStall();
-    };
-    const armStall = () => {
-      clearStall();
-      stallTimer = setTimeout(() => {
-        if (document.body.contains(vid) && vid.readyState < 2 && vid.networkState !== 1) {
-          retryLoad(false);
-        }
-      }, 7000);
-    };
-    if (vid.readyState >= 2) {
-      hideOverlay();
-    } else {
-      showLoading('加载中…');
-      armStall();
-    }
-    vid.addEventListener('loadeddata', hideOverlay);
-    vid.addEventListener('canplay', hideOverlay);
-    vid.addEventListener('playing', hideOverlay);
-    vid.addEventListener('waiting', () => { showLoading('缓冲中…'); armStall(); });
-    vid.addEventListener('stalled', () => { if (vid.readyState < 2) armStall(); });
-    vid.addEventListener('error', () => { setTimeout(() => retryLoad(false), 600 * (retries + 1)); });
-  };
-
   function attachFrameAccurateSync(masterVid, slaveVid, opts) {
     stopActiveSyncLoop();
     if (!masterVid) return;
@@ -4858,11 +4904,9 @@ window.PUBGM_DATA = {
     const muteBtn = document.getElementById(opts.muteBtnId);
 
     masterVid.loop = false;
-    window.__bindResilientVideo && window.__bindResilientVideo(masterVid);
     if (slaveVid) {
       slaveVid.loop = false;
       slaveVid.muted = true;
-      window.__bindResilientVideo && window.__bindResilientVideo(slaveVid);
     }
 
     const updatePlayUi = () => {
@@ -4980,19 +5024,13 @@ window.PUBGM_DATA = {
         resolve();
         return;
       }
-      let settled = false;
       const done = () => {
-        if (settled) return;
-        settled = true;
         vid.removeEventListener('canplaythrough', done);
         vid.removeEventListener('canplay', done);
-        vid.removeEventListener('loadeddata', done);
         resolve();
       };
       vid.addEventListener('canplaythrough', done);
-      vid.addEventListener('canplay', done);
-      vid.addEventListener('loadeddata', done);
-      setTimeout(done, 5000);
+      setTimeout(done, 1500);
     });
 
     Promise.all([waitReady(masterVid), waitReady(slaveVid)]).then(() => {
@@ -5068,6 +5106,9 @@ window.PUBGM_DATA = {
     const leftRail = document.getElementById('leftRailCol');
     if (leftRail) leftRail.classList.remove('is-hidden');
 
+    // 在用户挑选角色与武器期间静默预热双视频缓冲
+    warmupResultVideos();
+
     renderAll();
 
     setTimeout(() => {
@@ -5086,7 +5127,36 @@ window.PUBGM_DATA = {
     }, 1380);
   }
 
+  function isSandboxUnlocked() {
+    return state.stage === 'result' && state.guideStep === 'done';
+  }
+
+  function isPresetCombo() {
+    return state.charId === 'CHAR_02' && state.propId === 'PROP_25' && state.mount === 'back' && state.sceneId === 'BG_02';
+  }
+
+  function applySandboxUpdate() {
+    renderLeftColumn();
+    renderPromptComposer();
+    renderRightLibrary();
+    saveStudioState();
+    pulsePromptComposer();
+  }
+
+  function restorePresetCombo() {
+    state.charId = 'CHAR_02';
+    state.propId = 'PROP_25';
+    state.mount = 'back';
+    state.sceneId = 'BG_02';
+    applySandboxUpdate();
+  }
+
   function handleCharCardClick(charId) {
+    if (isSandboxUnlocked()) {
+      state.charId = charId;
+      applySandboxUpdate();
+      return;
+    }
     if (state.guideStep !== 'pick_char' || charId !== 'CHAR_02') return;
     state.charId = 'CHAR_02';
     state.guideStep = 'confirm_left';
@@ -5134,6 +5204,12 @@ window.PUBGM_DATA = {
   }
 
   function handlePropCardClick(propId) {
+    if (isSandboxUnlocked()) {
+      state.propId = propId;
+      if (state.mount === 'none') state.mount = 'back';
+      applySandboxUpdate();
+      return;
+    }
     if (state.guideStep !== 'pick_awm' || propId !== 'PROP_25') return;
     state.propId = 'PROP_25';
     state.mount = 'hand';
@@ -5143,6 +5219,12 @@ window.PUBGM_DATA = {
   }
 
   function handleMountClick(mountKey) {
+    if (isSandboxUnlocked()) {
+      state.mount = mountKey;
+      if (mountKey === 'none') state.propId = null;
+      applySandboxUpdate();
+      return;
+    }
     if (state.guideStep !== 'mount_back' || mountKey !== 'back') return;
     state.mount = 'back';
     state.guideStep = 'tab_scenes';
@@ -5151,6 +5233,11 @@ window.PUBGM_DATA = {
   }
 
   function handleSceneCardClick(sceneId) {
+    if (isSandboxUnlocked()) {
+      state.sceneId = sceneId;
+      applySandboxUpdate();
+      return;
+    }
     if (state.guideStep !== 'pick_pochinki' || sceneId !== 'BG_02') return;
     state.sceneId = 'BG_02';
     state.guideStep = 'edit_prompt';
@@ -5193,9 +5280,16 @@ window.PUBGM_DATA = {
     state.telemetryStep = genStages[0].text;
     renderAll();
 
-    const totalMs = 8800;
+    warmupResultVideos();
+
+    const minTotalMs = 7600;
+    const maxWaitMs = 45000;
+    const finishRampMs = 520;
     const startTs = performance.now();
     let prevStageIdx = 0;
+    let displayPct = 4;
+    let readyAtTs = null;
+    let pctAtReady = 4;
 
     genIntervalTimer = setInterval(() => {
       if (state.stage !== 'generating') {
@@ -5203,8 +5297,41 @@ window.PUBGM_DATA = {
         genIntervalTimer = null;
         return;
       }
-      const elapsed = performance.now() - startTs;
-      const pct = Math.min(100, Math.max(4, Math.round((elapsed / totalMs) * 100)));
+      const now = performance.now();
+      const elapsed = now - startTs;
+      const load = getResultLoadStatus();
+      const minElapsedDone = elapsed >= minTotalMs;
+      const timedOut = elapsed >= maxWaitMs;
+      const canFinish = (load.bothReady && minElapsedDone) || timedOut;
+
+      if (canFinish) {
+        if (readyAtTs === null) {
+          readyAtTs = now;
+          pctAtReady = displayPct;
+        }
+        const ramp = Math.min(1, (now - readyAtTs) / finishRampMs);
+        displayPct = pctAtReady + (100 - pctAtReady) * ramp;
+      } else if (!load.bothReady) {
+        // 视频尚未全部解码完成时，结合真实下载进度动态放慢节奏，自然停留在阶段 3~6 之间，绝不提前结束或暴露加载提示
+        const timeFrac = Math.min(1, elapsed / minTotalMs);
+        const cap = load.frac >= 0.88 ? 93 : (load.frac >= 0.55 ? 84 : 72);
+        const blended = (timeFrac * 0.48 + load.frac * 0.52) * cap;
+        const target = Math.min(cap, Math.max(4, blended));
+        if (target > displayPct) {
+          displayPct += Math.min(1.6, (target - displayPct) * 0.22);
+        } else if (elapsed > minTotalMs && displayPct < cap) {
+          displayPct += (cap - displayPct) * 0.03;
+        }
+      } else {
+        // 视频已提前全部就绪，按流畅节奏走完 7 步
+        const timeFrac = Math.min(1, elapsed / minTotalMs);
+        const target = 4 + timeFrac * 92;
+        if (target > displayPct) {
+          displayPct += Math.min(2.2, (target - displayPct) * 0.35);
+        }
+      }
+
+      const pct = Math.min(100, Math.max(4, Math.round(displayPct)));
       state.telemetryPct = pct;
 
       let sIdx = genStages.findIndex((s) => pct <= s.upto);
@@ -5234,7 +5361,7 @@ window.PUBGM_DATA = {
         prevStageIdx = sIdx;
       }
 
-      if (elapsed >= totalMs) {
+      if (readyAtTs !== null && (now - readyAtTs) >= finishRampMs) {
         clearInterval(genIntervalTimer);
         genIntervalTimer = null;
         state.stage = 'result';
@@ -5336,7 +5463,8 @@ window.PUBGM_DATA = {
     const isConfirmStep = state.guideStep === 'confirm_left';
 
     if (tagEl) {
-      const doneItems = (ch ? 1 : 0) + (pr && state.mount === 'back' ? 1 : 0) + (sc ? 1 : 0);
+      const hasWeapon = isSandboxUnlocked() ? Boolean(pr && state.mount !== 'none') : Boolean(pr && state.mount === 'back');
+      const doneItems = (ch ? 1 : 0) + (hasWeapon ? 1 : 0) + (sc ? 1 : 0);
       tagEl.textContent = `已完成 ${doneItems}/3 项`;
     }
 
@@ -5378,7 +5506,7 @@ window.PUBGM_DATA = {
             <span class="slot-dot"></span>
           </div>
 
-          ${pr ? `
+          ${pr && state.mount !== 'none' ? `
             <div class="slot-weapon-subrow">
               <div class="weapon-mini-thumb">
                 <img src="${esc(pr.thumb)}" alt="${esc(pr.name)}" />
@@ -5585,11 +5713,11 @@ window.PUBGM_DATA = {
           <div class="result-stage-box">
             <div class="wipe-9-16">
               <div class="wipe-before-layer" id="wipeBeforeLayer" style="clip-path: inset(0 ${rightClip}% 0 0);">
-                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" muted playsinline preload="auto"></video>
+                <video id="resSrcVideo" src="${esc(getReadyVideoSrc('mainSource'))}" muted playsinline preload="auto"></video>
                 <span class="pane-badge">原片</span>
               </div>
               <div class="wipe-after-layer" id="wipeAfterLayer" style="clip-path: inset(0 0 0 ${state.wipePercent}%);">
-                <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" poster="${esc(VIDEOS.mainResult.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
+                <video id="resOutVideo" src="${esc(getReadyVideoSrc('mainResult'))}" playsinline preload="auto"></video>
                 <span class="pane-badge accent" style="left:auto;right:10px;">复刻成片</span>
               </div>
               <div class="wipe-divider" id="wipeDivider" style="left:${state.wipePercent}%;">
@@ -5623,12 +5751,12 @@ window.PUBGM_DATA = {
             ${isSide ? `
               <div class="vertical-video-card">
                 <span class="pane-badge">原片</span>
-                <video id="resSrcVideo" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" muted playsinline preload="auto"></video>
+                <video id="resSrcVideo" src="${esc(getReadyVideoSrc('mainSource'))}" muted playsinline preload="auto"></video>
               </div>
             ` : ''}
             <div class="vertical-video-card is-after ${!isSide ? 'single-view' : ''}">
               <span class="pane-badge accent">复刻成片</span>
-              <video id="resOutVideo" src="${esc(VIDEOS.mainResult)}" poster="${esc(VIDEOS.mainResult.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
+              <video id="resOutVideo" src="${esc(getReadyVideoSrc('mainResult'))}" playsinline preload="auto"></video>
             </div>
           </div>
           <div class="transport-strip">
@@ -5679,7 +5807,7 @@ window.PUBGM_DATA = {
         <div class="result-stage-box">
           <div class="vertical-video-card single-view">
             <span class="pane-badge">原片</span>
-            <video id="sourcePreviewVid" src="${esc(VIDEOS.mainSource)}" poster="${esc(VIDEOS.mainSource.replace(/\.mp4$/, '.poster.webp'))}" playsinline preload="auto"></video>
+            <video id="sourcePreviewVid" src="${esc(VIDEOS.mainSource)}" playsinline preload="metadata"></video>
           </div>
         </div>
         <div class="transport-strip">
@@ -5904,10 +6032,16 @@ window.PUBGM_DATA = {
         genBtn.disabled = true;
         genBtn.classList.remove('guide-spotlight');
         genBtn.innerHTML = `<span>生成视频</span>${ICONS.arrowRight}`;
+      } else if (isSandboxUnlocked() && !isPresetCombo()) {
+        genBtn.disabled = true;
+        genBtn.classList.remove('guide-spotlight');
+        genBtn.innerHTML = `<span>仅编译 Prompt</span>`;
+        genBtn.title = '当前为自由沙盒组合，已实时更新 Prompt，成片演示固定为女特工预设';
       } else {
         genBtn.disabled = false;
         genBtn.classList.toggle('guide-spotlight', state.guideStep === 'click_generate');
-        genBtn.innerHTML = `<span>生成视频</span>${ICONS.arrowRight}`;
+        genBtn.innerHTML = `<span>${isSandboxUnlocked() ? '重播预设生成' : '生成视频'}</span>${ICONS.arrowRight}`;
+        genBtn.title = '';
       }
     }
 
@@ -5915,6 +6049,28 @@ window.PUBGM_DATA = {
       genGuide.innerHTML = state.guideStep === 'click_generate'
         ? `<div class="floating-gen-guide">${handBadgeHtml('配置完成 · 点击生成视频', 'down')}</div>`
         : '';
+    }
+
+    const headRight = document.querySelector('.composer-head-right');
+    if (headRight) {
+      const oldNote = document.getElementById('sandboxPromptNote');
+      if (oldNote) oldNote.remove();
+      const oldRestore = document.getElementById('sandboxRestoreBtn');
+      if (oldRestore) oldRestore.remove();
+      if (isSandboxUnlocked() && !isPresetCombo()) {
+        const note = document.createElement('span');
+        note.id = 'sandboxPromptNote';
+        note.className = 'sandbox-prompt-note';
+        note.textContent = '自由组合 · 已实时编译 Prompt';
+        const restoreBtn = document.createElement('button');
+        restoreBtn.id = 'sandboxRestoreBtn';
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'sandbox-restore-btn';
+        restoreBtn.textContent = '恢复预设';
+        restoreBtn.onclick = restorePresetCombo;
+        headRight.prepend(restoreBtn);
+        headRight.prepend(note);
+      }
     }
 
     if (!body) return;
@@ -5939,7 +6095,7 @@ window.PUBGM_DATA = {
         <span>替换</span>
         <span class="at-chip"><img src="506312f7de546ca8.webp" alt="" /><span>@视频1</span></span>
         <span>中的人物</span>
-        ${pr ? `<span>，${esc(MOUNT_LABELS[state.mount])}</span><span class="at-chip is-weapon"><img src="${esc(pr.thumb)}" alt="" /><span>@${esc(pr.name)}</span></span>` : ''}
+        ${pr && state.mount !== 'none' ? `<span>，${esc(MOUNT_LABELS[state.mount])}</span><span class="at-chip is-weapon"><img src="${esc(pr.thumb)}" alt="" /><span>@${esc(pr.name)}</span></span>` : ''}
         ${sc ? `<span>，用</span><span class="at-chip is-scene"><img src="${esc(sc.thumb)}" alt="" /><span>@${esc(sc.name.replace(/\s*·\s*/g, ''))}</span></span><span>替换背景</span>` : ''}
       `
       : `
@@ -6010,7 +6166,10 @@ window.PUBGM_DATA = {
 
     // 去掉状态标注，改为与「官方资产库」同级的「上传素材」按钮
     focusBar.innerHTML = `
-      <div class="cf-title">官方资产库</div>
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <div class="cf-title">官方资产库</div>
+        ${isSandboxUnlocked() ? '<span class="sandbox-badge" title="已开放全部 61 项资产自由点选并实时编译 Prompt"><span class="sandbox-badge-dot"></span>自由点选</span>' : ''}
+      </div>
       <button class="btn-upload-asset" id="uploadCustomAssetBtn" type="button">
         ${ICONS.uploadSm}
         <span>上传素材</span>
@@ -6318,19 +6477,16 @@ window.PUBGM_DATA = {
     const props = (active.propIds || []).map(findProp).filter(Boolean);
     const sc = active.sceneId ? findScene(active.sceneId) : null;
 
-    const defaultDurSec = active.spec && active.spec.includes('7s') ? 7 : 15;
-    const srcPoster = active.sourceVideo.replace(/\.mp4$/, '.poster.webp');
-    const resPoster = active.resultVideo.replace(/\.mp4$/, '.poster.webp');
     const playerStageHtml = active.aspect === '16:9'
       ? `
         <div class="wide-compare-grid">
           <div class="wide-16-9">
             <span class="pane-badge">原片</span>
-            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" poster="${esc(srcPoster)}" muted playsinline preload="auto"></video>
+            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" muted playsinline preload="metadata"></video>
           </div>
           <div class="wide-16-9 is-after">
             <span class="pane-badge accent">复刻成片</span>
-            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" poster="${esc(resPoster)}" playsinline preload="auto"></video>
+            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" playsinline preload="metadata"></video>
           </div>
         </div>
       `
@@ -6338,11 +6494,11 @@ window.PUBGM_DATA = {
         <div class="phones-compare-row">
           <div class="phone-9-16">
             <span class="pane-badge">原片</span>
-            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" poster="${esc(srcPoster)}" muted playsinline preload="auto"></video>
+            <video id="modalCaseSrcVid" src="${esc(active.sourceVideo)}" muted playsinline preload="metadata"></video>
           </div>
           <div class="phone-9-16 is-after">
             <span class="pane-badge accent">复刻成片</span>
-            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" poster="${esc(resPoster)}" playsinline preload="auto"></video>
+            <video id="modalCaseResVid" src="${esc(active.resultVideo)}" playsinline preload="metadata"></video>
           </div>
         </div>
       `;
@@ -6364,7 +6520,7 @@ window.PUBGM_DATA = {
           <div class="transport-strip" style="margin-top:0;">
             <button class="tr-btn" id="caseModalPlayBtn" type="button">${ICONS.pause}<span>暂停</span></button>
             <input type="range" class="timeline-range" id="caseModalScrub" min="0" max="100" step="0.1" value="0" />
-            <span class="time-code" id="caseModalTime">00:00 / ${fmtSec(defaultDurSec)}</span>
+            <span class="time-code" id="caseModalTime">00:00 / 00:07</span>
             <button class="tr-btn" id="caseModalMuteBtn" type="button">${ICONS.volume}<span>原声播放</span></button>
           </div>
 
@@ -6401,8 +6557,6 @@ window.PUBGM_DATA = {
 
     if (vSrc && vRes) {
       stopShowcaseSync();
-      window.__bindResilientVideo && window.__bindResilientVideo(vSrc);
-      window.__bindResilientVideo && window.__bindResilientVideo(vRes);
       let casePlayStartedAt = performance.now();
       let caseLastSeekAt = 0;
 
@@ -6411,42 +6565,16 @@ window.PUBGM_DATA = {
           ? `${ICONS.play}<span>播放</span>`
           : `${ICONS.pause}<span>暂停</span>`;
       };
-      const updateCaseMuteBtn = () => {
-        muteBtn.innerHTML = vRes.muted
-          ? `${ICONS.mute}<span>开启原声</span>`
-          : `${ICONS.volume}<span>原声播放</span>`;
-      };
       vRes.onplay = updateCasePlayBtn;
       vRes.onpause = updateCasePlayBtn;
-      vRes.addEventListener('loadedmetadata', () => {
-        if (isFinite(vRes.duration) && vRes.duration > 0) {
-          timeEl.textContent = `${fmtSec(vRes.currentTime)} / ${fmtSec(vRes.duration)}`;
-        }
-      });
-
-      const safePlayBoth = () => {
-        if (!document.body.contains(vRes)) return;
-        const pRes = vRes.play();
-        if (pRes && typeof pRes.catch === 'function') {
-          pRes.catch((err) => {
-            if (err && err.name === 'NotAllowedError' && !vRes.muted) {
-              vRes.muted = true;
-              updateCaseMuteBtn();
-              vRes.play().catch(() => {});
-            }
-            updateCasePlayBtn();
-          });
-        }
-        vSrc.play().catch(() => {});
-        updateCasePlayBtn();
-      };
 
       vRes.onended = () => {
         casePlayStartedAt = performance.now();
         vRes.currentTime = 0;
         vSrc.currentTime = 0;
         vSrc.playbackRate = 1.0;
-        safePlayBoth();
+        vSrc.play().catch(() => {});
+        vRes.play().catch(() => {});
       };
 
       const tickCase = () => {
@@ -6454,15 +6582,10 @@ window.PUBGM_DATA = {
           stopShowcaseSync();
           return;
         }
-        const dur = (isFinite(vRes.duration) && vRes.duration > 0) ? vRes.duration : defaultDurSec;
+        const dur = vRes.duration || 7.0;
         scrub.value = String((vRes.currentTime / dur) * 100);
         timeEl.textContent = `${fmtSec(vRes.currentTime)} / ${fmtSec(dur)}`;
         if (!vRes.paused) {
-          if (vRes.readyState < 2 && !vSrc.paused) {
-            vSrc.pause();
-          } else if (vRes.readyState >= 2 && vSrc.paused && vSrc.readyState >= 2) {
-            vSrc.play().catch(() => {});
-          }
           const now = performance.now();
           const inGrace = now - casePlayStartedAt < 380;
           const targetSrcT = Math.min(vSrc.duration || dur, vRes.currentTime);
@@ -6476,23 +6599,16 @@ window.PUBGM_DATA = {
       };
 
       const waitCaseReady = (vid) => new Promise((resolve) => {
-        if (!vid || vid.readyState >= 3) {
+        if (!vid || vid.readyState >= 4) {
           resolve();
           return;
         }
-        let settled = false;
         const done = () => {
-          if (settled) return;
-          settled = true;
           vid.removeEventListener('canplaythrough', done);
-          vid.removeEventListener('canplay', done);
-          vid.removeEventListener('loadeddata', done);
           resolve();
         };
         vid.addEventListener('canplaythrough', done);
-        vid.addEventListener('canplay', done);
-        vid.addEventListener('loadeddata', done);
-        setTimeout(done, 5000);
+        setTimeout(done, 1500);
       });
 
       Promise.all([waitCaseReady(vRes), waitCaseReady(vSrc)]).then(() => {
@@ -6500,7 +6616,9 @@ window.PUBGM_DATA = {
         pauseAllVideosExcept([vSrc, vRes]);
         casePlayStartedAt = performance.now();
         vSrc.playbackRate = 1.0;
-        safePlayBoth();
+        vSrc.play().catch(() => {});
+        vRes.play().catch(() => {});
+        updateCasePlayBtn();
         showcaseSyncRaf = requestAnimationFrame(tickCase);
       });
 
@@ -6529,7 +6647,7 @@ window.PUBGM_DATA = {
       };
 
       scrub.oninput = () => {
-        const dur = (isFinite(vRes.duration) && vRes.duration > 0) ? vRes.duration : defaultDurSec;
+        const dur = vRes.duration || 7.0;
         const t = (Number(scrub.value) / 100) * dur;
         casePlayStartedAt = performance.now();
         vRes.currentTime = t;
@@ -6582,14 +6700,19 @@ window.PUBGM_DATA = {
         if (!f) return;
         const url = URL.createObjectURL(f);
         const cleanName = f.name.replace(/\.[^.]+$/, '').slice(0, 14) || '自定义素材';
+        const uid = Date.now();
         if (state.libTab === 'characters') {
-          ORDERED_CHARACTERS.push({ id: `CHAR_U_${Date.now()}`, name: cleanName, sub: '自定义上传', thumb: url, sheet: url });
+          ORDERED_CHARACTERS.push({ id: `CHAR_U_${uid}`, name: cleanName, sub: '自定义上传', thumb: url, sheet: url });
+          if (isSandboxUnlocked()) state.charId = `CHAR_U_${uid}`;
         } else if (state.libTab === 'props') {
-          ORDERED_PROPS.push({ id: `PROP_U_${Date.now()}`, name: cleanName, group: '其他', thumb: url, sheet: url });
+          ORDERED_PROPS.push({ id: `PROP_U_${uid}`, name: cleanName, group: '其他', thumb: url, sheet: url });
+          if (isSandboxUnlocked()) { state.propId = `PROP_U_${uid}`; if (state.mount === 'none') state.mount = 'back'; }
         } else {
-          ORDERED_SCENES.push({ id: `BG_U_${Date.now()}`, name: cleanName, sub: '自定义场景', thumb: url, sheet: url });
+          ORDERED_SCENES.push({ id: `BG_U_${uid}`, name: cleanName, sub: '自定义场景', thumb: url, sheet: url });
+          if (isSandboxUnlocked()) state.sceneId = `BG_U_${uid}`;
         }
-        renderRightLibrary();
+        if (isSandboxUnlocked()) applySandboxUpdate();
+        else renderRightLibrary();
       };
     }
 
